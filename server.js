@@ -1,14 +1,11 @@
 const http = require("http");
-const notes = require("./notes.js");
 
-const PORT = process.env.PORT || 3000 ;
+const PORT = process.env.PORT || 3000;
 
-// yahan apne frontend ke URLs add karein (aakhir mein "/" na lagayein)
 const allowedOrigins = [
-    "http://localhost:3000",
-    "http://localhost:5173",
-    "https://my-notes-kf9f.vercel.app/",
+    "http://localhost:5500",
     "http://127.0.0.1:5500",
+    "https://your-frontend.vercel.app"
 ];
 
 function sendJSON(res, status, data) {
@@ -22,7 +19,7 @@ const server = http.createServer((req, res) => {
         res.setHeader("Access-Control-Allow-Origin", origin);
     }
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
     if (req.method === "OPTIONS") {
@@ -33,60 +30,26 @@ const server = http.createServer((req, res) => {
 
     const url = new URL(req.url, "http://localhost");
 
-    // "/notes/" ko bhi "/notes" samjhein
-    const pathname = url.pathname.replace(/\/+$/, "") || "/";
-
-    // home
-    if (req.method === "GET" && pathname === "/") {
-        sendJSON(res, 200, { message: "Notes API chal rahi hai", routes: ["/notes"] });
-    }
-    // get
-    else if (req.method === "GET" && pathname === "/notes") {
-        sendJSON(res, 200, notes.listNotes());
-    }
-    // post
-    else if (req.method === "POST" && pathname === "/notes") {
+    if (req.method === "POST" && url.pathname === "/notes") {
         let body = "";
         req.on("data", (chunk) => {
             body += chunk;
         });
         req.on("end", () => {
-            let noteData;
+            let data;
             try {
-                noteData = JSON.parse(body);
+                data = JSON.parse(body);
             } catch {
                 return sendJSON(res, 400, { error: "Invalid JSON" });
             }
 
-            if (typeof noteData?.title !== "string" || noteData.title.trim() === "") {
+            if (typeof data?.title !== "string" || data.title.trim() === "") {
                 return sendJSON(res, 400, { error: "Title is required" });
             }
 
-            try {
-                const newNote = notes.addNote(noteData.title, noteData.body);
-                sendJSON(res, 201, newNote);
-            } catch (error) {
-                console.error(error);
-                sendJSON(res, 500, { error: "Could not save note" });
-            }
+            sendJSON(res, 201, { id: Date.now(), title: data.title, body: data.body });
         });
-    }
-    // delete
-    else if (req.method === "DELETE" && pathname === "/notes") {
-        const id = Number(url.searchParams.get("id"));
-
-        try {
-            const remaining = notes.deleteNote(id);
-            if (remaining === null) {
-                return sendJSON(res, 404, { error: "Note not found" });
-            }
-            sendJSON(res, 200, remaining);
-        } catch (error) {
-            console.error(error);
-            sendJSON(res, 500, { error: "Could not delete note" });
-        }
-    }
-    else {
+    } else {
         sendJSON(res, 404, { error: "Route not found" });
     }
 });
