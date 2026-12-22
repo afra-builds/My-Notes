@@ -1,17 +1,25 @@
 const fs = require("fs");
-const data=fs.readFileSync("notes.json","utf8");
-let notes = JSON.parse(data);
+const path = require("path");
+
+const file = path.join(__dirname, "notes.json");
+
+let notes = [];
+if (fs.existsSync(file)) {
+    notes = JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function save(updated) {
+    fs.writeFileSync(file, JSON.stringify(updated, null, 2));
+    notes = updated;
+}
 
 function addNote(title, body) {
-    
-   const note = {
+    const note = {
         id: Date.now(),
         title: title,
         body: body
-    };  
-
-    notes.push(note);
-    fs.writeFileSync("notes.json", JSON.stringify(notes, null, 2));
+    };
+    save([...notes, note]);
     return note;
 }
 
@@ -20,13 +28,10 @@ function listNotes() {
 }
 
 function deleteNote(id) {
-  notes = notes.filter((note) => note.id !== id);
-    fs.writeFileSync("notes.json", JSON.stringify(notes, null, 2));
-    return notes;
+    const remaining = notes.filter((note) => note.id !== id);
+    if (remaining.length === notes.length) return null;
+    save(remaining);
+    return remaining;
 }
 
-module.exports = {
-    addNote,
-    listNotes,
-    deleteNote
-};
+module.exports = { addNote, listNotes, deleteNote };

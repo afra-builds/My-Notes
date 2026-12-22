@@ -1,57 +1,77 @@
-    const http = require("http");
-    const notes = require("./notes.js");
-        //get
-    const server = http.createServer((req,res) => {
-        res.setHeader("Access-Control-Allow-Origin", "*");
-        res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+const http = require("http");
+const notes = require("./notes.js");
+
+const PORT = process.env.PORT || 3000;
+
+function sendJSON(res, status, data) {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+}
+
+const server = http.createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
     if (req.method === "OPTIONS") {
         res.writeHead(204);
         res.end();
         return;
-       }
-        const url = new URL(req.url, "http://localhost:3000");
-        if(req.method === "GET" && url.pathname === "/notes"){
-            res.writeHead(200,{"Content-Type":"application/json"});
-            res.end(JSON.stringify(notes.listNotes()));
-        }
-        //post
-        else if(req.method === "POST" && url.pathname === "/notes"){
-            let body = "";
-            req.on("data",(chunk) => {
-                body += chunk;
-            });
-            req.on("end",() => {
-                const noteData= JSON.parse(body);
-                if(noteData.title&& noteData.title.trim() !== ""){
-                    const newNote = notes.addNote(noteData.title,noteData.body);
-                    res.writeHead(201,{"Content-Type":"application/json"});
-                    res.end(JSON.stringify(newNote));
-                } else {
-                    res.writeHead(400,{"Content-Type":"application/json"});
-                    res.end(JSON.stringify({error:"Title is required"}));
-                    return;
-                }
-            
-            });
-        }
-        // delete
-        
-        else if(req.method === "DELETE" && url.pathname ==="/notes") {
+    }
+
+    const url = new URL(req.url, "http://localhost");
+
+    // get
+    if (req.method === "GET" && url.pathname === "/notes") {
+        sendJSON(res, 200, notes.listNotes());
+    }
+    // post
+    else if (req.method === "POST" && url.pathname === "/notes") {
+        let body = "";
+        req.on("data", (chunk) => {
+            body += chunk;
+        });
+        req.on("end", () => {
+            let noteData;
+            try {
+                noteData = JSON.parse(body);
+            } catch {
+                return sendJSON(res, 400, { error: "Invalid JSON" });
+            }
+
+            if (typeof noteData?.title !== "string" || noteData.title.trim() === "") {
+                return sendJSON(res, 400, { error: "Title is required" });
+            }
+
+            try {
+                const newNote = notes.addNote(noteData.title, noteData.body);
+                sendJSON(res, 201, newNote);
+            } catch (error) {
+                console.error(error);
+                sendJSON(res, 500, { error: "Could not save note" });
+            }
+        });
+    }
+    // delete
+    else if (req.method === "DELETE" && url.pathname === "/notes") {
         const id = Number(url.searchParams.get("id"));
 
-        const deletedNote = notes.deleteNote(id);
-
-        res.writeHead(200, {"Content-Type": "application/json"});
-        res.end(JSON.stringify(deletedNote));
+        try {
+            const remaining = notes.deleteNote(id);
+            if (remaining === null) {
+                return sendJSON(res, 404, { error: "Note not found" });
+            }
+            sendJSON(res, 200, remaining);
+        } catch (error) {
+            console.error(error);
+            sendJSON(res, 500, { error: "Could not delete note" });
+        }
     }
-
-    else{
-        res.writeHead(404,{"Content-Type":"application/json"});
-        res.end(JSON.stringify({error:"note not found"}));
+    else {
+        sendJSON(res, 404, { error: "Route not found" });
     }
-    });
-    server.listen(3000, () => {
-    console.log("Server running on port 3000");
-    });
+});
+
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});

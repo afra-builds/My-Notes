@@ -59,7 +59,6 @@
     async function loadNotes() {
         const response = await fetch("http://localhost:3000/notes");
         const data = await response.json();
-        notes.innerHTML="";
         data.forEach((item) => {
         const li = document.createElement("li");
 
