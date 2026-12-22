@@ -6,91 +6,89 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <title>Notes server</title>
 </head>
-<body class=" bg-slate-100 px-4 py-10">
+<body class="bg-slate-100 px-4 py-10">
 
-    <h1 class="mb-6 text-center text-3xl font-bold text-slate-800">  My Notes </h1>
+    <h1 class="mb-6 text-center text-3xl font-bold text-slate-800">My Notes</h1>
 
-    <div class="mx-auto  rounded-2xl bg-white p-8 shadow-lg">
-
+    <div class="mx-auto rounded-2xl bg-white p-8 shadow-lg">
         <label for="title" class="mb-2 block text-sm font-semibold text-slate-700">Title:</label>
-        <input id="title" placeholder="Enter note title" class="mb-5 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"></input>
-        <br>
+        <input id="title" placeholder="Enter note title" class="mb-5 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
 
         <label for="note" class="mb-2 block text-sm font-semibold text-slate-700">Note:</label>
         <textarea id="note" placeholder="Enter your note here" class="mb-5 w-full resize-none rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"></textarea>
-        <br><br>
 
         <button id="btn" class="w-full rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-blue-700 active:scale-95">Add Note</button>
     </div>
 
     <h2 class="mb-4 mt-8 text-2xl font-bold text-slate-800">Your Notes</h2>
+    <ul id="noteslist"></ul>
 
-    <div id="notesContainer">
-       <ul id="noteslist"></ul>
-    </div>
+<script>
+    const API = "https://my-notes-kf9f.vercel.app/notes";
 
-<script> 
     const btn = document.getElementById("btn");
     const title = document.getElementById("title");
     const note = document.getElementById("note");
-    const notes = document.getElementById("noteslist");
+    const list = document.getElementById("noteslist");
+
+    // server se error aaye to usay dikhayein
+    async function request(url, options) {
+        const response = await fetch(url, options);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Request failed");
+        return data;
+    }
+
+    async function loadNotes() {
+        try {
+            const data = await request(API);
+            list.innerHTML = "";
+
+            data.forEach((item) => {
+                const li = document.createElement("li");
+                li.className = "mb-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
+                li.innerHTML = `
+                    <h3 class="mb-2 text-lg font-bold text-slate-800"></h3>
+                    <p class="text-sm leading-relaxed text-slate-600"></p>
+                    <button class="delete-btn mt-4 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600">Delete</button>
+                `;
+                li.querySelector("h3").textContent = item.title;
+                li.querySelector("p").textContent = item.body;
+                li.querySelector("button").dataset.id = item.id;
+                list.appendChild(li);
+            });
+        } catch (error) {
+            alert(error.message);
+        }
+    }
 
     btn.addEventListener("click", async () => {
-        const noteTitle = title.value;
-        const noteContent = note.value;
-        const response = await fetch(" https://my-notes-kf9f.vercel.app/notes", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                title: noteTitle,
-                body: noteContent
-            })
-        });
-
-        if (response.ok) {
+        try {
+            await request(API, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title: title.value, body: note.value })
+            });
             title.value = "";
             note.value = "";
             loadNotes();
+        } catch (error) {
+            alert(error.message);
         }
     });
-    
-    async function loadNotes() {
-        const response = await fetch("https://my-notes-kf9f.vercel.app/notes");
-        const data = await response.json();
-        data.forEach((item) => {
-        const li = document.createElement("li");
 
-        li.className = "mb-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
+    list.addEventListener("click", async (e) => {
+        if (!e.target.classList.contains("delete-btn")) return;
 
-        li.innerHTML = `
-        <h3 class="mb-2 text-lg font-bold text-slate-800">${item.title}</h3>
-        <p class="text-sm leading-relaxed text-slate-600">${item.body}</p>
-        <button 
-            class="delete-btn mt-4 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600"
-            data-id="${item.id}"
-        >
-         Delete
-        </button>
-    `;
-        notes.appendChild(li);
-            
-        });  
-
-    notes.addEventListener("click",async(e)=>{
-        if (e.target.classList.contains("delete-btn")) {
-            const id = e.target.dataset.id;
-            await fetch(`https://my-notes-kf9f.vercel.app/notes?id=${id}`, {
-                method: "DELETE"
-            });
-
+        try {
+            await request(`${API}?id=${e.target.dataset.id}`, { method: "DELETE" });
             loadNotes();
+        } catch (error) {
+            alert(error.message);
         }
     });
-    }
-    loadNotes();
 
+    loadNotes();
 </script>
 </body>
 </html>
