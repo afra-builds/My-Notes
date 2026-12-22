@@ -1,7 +1,14 @@
 const http = require("http");
 const notes = require("./notes.js");
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3000 ;
+
+// yahan apne frontend ke URLs add karein (aakhir mein "/" na lagayein)
+const allowedOrigins = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "https://my-notes-kf9f.vercel.app/"
+];
 
 function sendJSON(res, status, data) {
     res.writeHead(status, { "Content-Type": "application/json" });
@@ -9,7 +16,11 @@ function sendJSON(res, status, data) {
 }
 
 const server = http.createServer((req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
+    const origin = req.headers.origin;
+    if (allowedOrigins.includes(origin)) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+    }
+    res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
@@ -21,12 +32,19 @@ const server = http.createServer((req, res) => {
 
     const url = new URL(req.url, "http://localhost");
 
+    // "/notes/" ko bhi "/notes" samjhein
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+
+    // home
+    if (req.method === "GET" && pathname === "/") {
+        sendJSON(res, 200, { message: "Notes API chal rahi hai", routes: ["/notes"] });
+    }
     // get
-    if (req.method === "GET" && url.pathname === "/notes") {
+    else if (req.method === "GET" && pathname === "/notes") {
         sendJSON(res, 200, notes.listNotes());
     }
     // post
-    else if (req.method === "POST" && url.pathname === "/notes") {
+    else if (req.method === "POST" && pathname === "/notes") {
         let body = "";
         req.on("data", (chunk) => {
             body += chunk;
@@ -53,7 +71,7 @@ const server = http.createServer((req, res) => {
         });
     }
     // delete
-    else if (req.method === "DELETE" && url.pathname === "/notes") {
+    else if (req.method === "DELETE" && pathname === "/notes") {
         const id = Number(url.searchParams.get("id"));
 
         try {
